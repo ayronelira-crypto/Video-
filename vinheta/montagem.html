@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Gladstone Melhores Momentos</title>
+<style>
+  @font-face { font-family: 'Luckiest'; src: url(fonts/LuckiestGuy.woff2) format('woff2'); }
+  @font-face { font-family: 'Bungee'; src: url(fonts/Bungee.woff2) format('woff2'); }
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script src="lib.js"></script>
+<script src="montagem_timeline.js"></script>
+<script>
+// =====================================================================
+//  Camada gráfica da "vinheta da vida": é renderizada com transparência
+//  por cima de build/base.mp4. Nos trechos de vídeo o canvas é limpo e só
+//  recebe legendas, moldura e efeitos; na abertura e no final é opaco.
+// =====================================================================
+const TL = window.TIMELINE;
+const SEGS = TL.segs;
+const KAR = SEGS.find(s => s.kind === 'karaoke');
+const SEL = SEGS.find(s => s.kind === 'selfie');
+const F = TL.finale;
+
+// confete: só nos momentos de pancada desta montagem
+bursts.length = 0;
+bursts.push(
+  { t0: 3.65, ps: makeBurst(11, 160, r => {
+      const left = r() < .5, sp = 1900 + r() * 1300;
+      const a = (left ? -62 : -118) * Math.PI / 180 + (r() - .5) * 0.45;
+      return { x: left ? 60 : W - 60, y: H - 200, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp };
+    }) },
+  { t0: KAR.start + 3.3, ps: makeBurst(23, 200, r => {
+      const a = r() * Math.PI * 2, sp = 600 + r() * 2200;
+      return { x: W / 2, y: 1640, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 900 };
+    }) },
+  { t0: SEL.start, ps: makeBurst(31, 120, r => ({
+      x: r() * W, y: -40 - r() * 900, vx: (r() - .5) * 200, vy: 150 + r() * 250 })) },
+  { t0: F, ps: makeBurst(37, 170, r => ({
+      x: r() * W, y: -40 - r() * 900, vx: (r() - .5) * 200, vy: 150 + r() * 250 })) },
+);
+
+const STICKER_COLORS = ['#ff1744', '#7c4dff', '#00b8d4', '#ff9100', '#00c853', '#d500f9', '#2962ff'];
+
+// faixa escura no rodapé para a legenda ler bem sobre qualquer vídeo
+function bottomShade(a) {
+  const g = ctx.createLinearGradient(0, H - 760, 0, H);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(1, `rgba(0,0,0,${0.55 * a})`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, H - 760, W, 760);
+}
+function topShade(a) {
+  const g = ctx.createLinearGradient(0, 0, 0, 420);
+  g.addColorStop(0, `rgba(0,0,0,${0.45 * a})`);
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, 420);
+}
+
+// legenda em adesivo inclinado, com emoji
+function sticker(text, emoji, idx, u, dur) {
+  const k = seg(u, 0.08, 0.38);
+  if (k <= 0) return;
+  const out = 1 - seg(u, dur - 0.12, dur);
+  const sc = easeOutBack(k, 2.6) * (0.85 + 0.15 * out);
+  const rot = (idx % 2 ? 1 : -1) * 0.06 + Math.sin(u * 6) * 0.015;
+  const col = STICKER_COLORS[idx % STICKER_COLORS.length];
+  ctx.save();
+  ctx.translate(W / 2, 1480);
+  ctx.rotate(rot);
+  ctx.scale(sc, sc);
+  ctx.font = '72px Bungee';
+  let tw = Math.min(ctx.measureText(text).width, 820);
+  const bw = tw + 90, bh = 136;
+  // sombra + caixa com borda branca
+  ctx.fillStyle = 'rgba(20,0,30,.8)';
+  ctx.beginPath(); ctx.roundRect(-bw / 2 + 12, -bh / 2 + 16, bw, bh, 26); ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.roundRect(-bw / 2 - 10, -bh / 2 - 10, bw + 20, bh + 20, 32); ctx.fill();
+  ctx.fillStyle = col;
+  ctx.beginPath(); ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 24); ctx.fill();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(text, 0, 8, 820);
+  ctx.restore();
+  // emoji pulando no canto do adesivo
+  const ke = seg(u, 0.25, 0.55);
+  if (ke > 0) {
+    ctx.save();
+    ctx.translate(W / 2 + (idx % 2 ? -1 : 1) * (bw / 2 - 10) * sc, 1350 + Math.sin(u * 9) * 14);
+    ctx.rotate(Math.sin(u * 7) * 0.25);
+    const es = easeOutElastic(ke) * out;
+    ctx.scale(es, es);
+    ctx.font = '150px "Noto Color Emoji"';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(emoji, 0, 0);
+    ctx.restore();
+  }
+}
+
+// selo do programa no topo durante os momentos
+function showTag(t) {
+  ctx.save();
+  ctx.translate(W - 96, 236);
+  ctx.font = '34px Bungee';
+  const txt = 'GLADSTONE SHOW';
+  const w = ctx.measureText(txt).width + 50;
+  ctx.fillStyle = 'rgba(122,0,217,.85)';
+  ctx.beginPath(); ctx.roundRect(-w, -36, w, 72, 14); ctx.fill();
+  ctx.strokeStyle = '#ffd000'; ctx.lineWidth = 5; ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(txt, -25, 4);
+  ctx.restore();
+}
+
+function counter(n, total, u) {
+  const k = seg(u, 0, 0.25);
+  ctx.save();
+  ctx.globalAlpha = k;
+  ctx.translate(W / 2, 360);
+  ctx.font = '40px Bungee';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 10; ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(0,0,0,.7)';
+  const s = `MOMENTO SENSACIONAL #${n}`;
+  ctx.strokeText(s, 0, 0);
+  ctx.fillStyle = '#ffe14d';
+  ctx.fillText(s, 0, 0);
+  ctx.restore();
+}
+
+function render(t) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.clearRect(0, 0, W, H);
+
+  const inIntro = t < TL.intro;
+  const inFinale = t >= F;
+  const cur = SEGS.find(s => t >= s.start && t < s.start + s.dur);
+
+  // tremor de câmera (só nas partes desenhadas, o vídeo fica firme)
+  let shake = 0;
+  if (t > 2.0 && t < 3.0) shake = seg(t, 2.0, 3.0) * 10;
+  if (t >= 3.0 && t < 3.5) shake = (1 - seg(t, 3.0, 3.5)) * 26;
+  const LT = KAR.start + 3.3;
+  if (t >= KAR.start + 0.9 && t < LT) shake = seg(t, KAR.start + 0.9, LT) * 12;
+  if (t >= LT && t < LT + 0.8) shake = (1 - seg(t, LT, LT + 0.8)) * 40;
+  const sxj = (hash(Math.floor(t * 30)) - .5) * 2 * shake;
+  const syj = (hash(Math.floor(t * 30) + 99) - .5) * 2 * shake;
+  ctx.translate(sxj, syj);
+
+  // ================= abertura (opaca) =================
+  if (inIntro) {
+    if (t < 3.0) {
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#16001f'); g.addColorStop(1, '#000');
+      ctx.fillStyle = g; ctx.fillRect(-60, -60, W + 120, H + 120);
+    } else {
+      sunburst(W / 2, 860, t * 0.25, '#ffcc00', '#ff8800');
+    }
+    if (t < 4.2) {
+      curtains(seg(t, 3.0, 4.1), t);
+      const sa = 0.5 * (1 - seg(t, 3.2, 4.0));
+      spotlight(150, -40, -0.32 + Math.sin(t * 1.3) * 0.3, 2300, 0.13, 'rgba(255,245,210,A)', sa);
+      spotlight(W - 150, -40, 0.32 + Math.sin(t * 1.1 + 2) * 0.3, 2300, 0.13, 'rgba(255,245,210,A)', sa);
+      if (t < 3.2) spotCircle(W / 2 + Math.sin(t * 1.7) * 220 * (1 - seg(t, 1.5, 2)), 960, 520, 0.35);
+    }
+    if (t < 4.6) valance(-easeInOut(seg(t, 3.4, 4.4)) * 320);
+    if (t < 1.6) {
+      const l1 = 'SENHORAS', l2 = 'E SENHORES...';
+      const n1 = Math.floor(seg(t, 0.2, 0.62) * l1.length);
+      const n2 = Math.floor(seg(t, 0.65, 1.3) * l2.length);
+      ctx.save();
+      ctx.globalAlpha = 1 - seg(t, 1.4, 1.6);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = 30;
+      ctx.font = '104px Bungee'; ctx.fillStyle = '#fff';
+      ctx.fillText(l1.slice(0, n1), (W - ctx.measureText(l1).width) / 2, 860);
+      ctx.font = '84px Bungee'; ctx.fillStyle = '#ffd54a';
+      ctx.fillText(l2.slice(0, n2), (W - ctx.measureText(l2).width) / 2, 990);
+      ctx.restore();
+    }
+    if (t >= 1.6 && t < 3.05) {
+      const k = seg(t, 1.6, 2.1);
+      const sc = lerp(2.6, 1, easeOutElastic(k)) * (1 + Math.sin(t * 40) * 0.015 * seg(t, 2, 3));
+      fancyText('COM VOCÊS...', W / 2, 920, 150, {
+        maxWidth: 960, sx: sc, sy: sc, alpha: clamp(k * 3) * (1 - seg(t, 2.85, 3.05)),
+        colors: ['#ffffff', '#ffffff', '#ffe082'], stroke: '#8a0018', outer: '#ffd000',
+      });
+    }
+    if (t >= 3.0) {
+      marquee(t, seg(t, 3.5, 4.0));
+      emojiRain(t, 4.5, TL.intro);
+      drawLogo(t, 3.05, 1.25);
+      ribbon(W / 2, 1450, 840, 104, 'OS MELHORES MOMENTOS!', t, seg(t, 4.5, 4.9));
+    }
+    liveBadge(t);
+  }
+
+  // ================= momentos (transparente) =================
+  if (cur && cur.kind === 'clip') {
+    const idx = SEGS.indexOf(cur);
+    const u = t - cur.start;
+    bottomShade(1); topShade(1);
+    marquee(t, 1);
+    liveBadge(t);
+    showTag(t);
+    counter(idx + 1, SEGS.length, u);
+    sticker(cur.caption, cur.emoji, idx, u, cur.dur);
+  }
+
+  // ================= bordão sobre o karaokê =================
+  if (cur && cur.kind === 'karaoke') {
+    const u = t - KAR.start;
+    bottomShade(1.9);
+    marquee(t, 1);
+    liveBadge(t);
+    const kS = seg(u, 0.15, 0.5);
+    if (kS > 0) {
+      const sc = easeOutElastic(kS);
+      fancyText('SOU', W / 2, 1060, 150, {
+        sx: sc, sy: sc, rot: -0.08 + Math.sin(t * 7) * 0.03,
+        colors: ['#ffffff', '#e8f7ff', '#8fe9ff'], stroke: '#2a0059',
+      });
+    }
+    const kN = seg(u, 0.5, 0.85);
+    if (kN > 0) {
+      const sc = lerp(2.5, 1, easeOutElastic(kN));
+      fancyText('SENSACION', W / 2, 1235, 180, {
+        maxWidth: 980, sx: sc, sy: sc, alpha: clamp(kN * 4), rot: Math.sin(t * 6) * 0.02,
+      });
+    }
+    const NA = 9, A0 = 0.9, A1 = 3.3;
+    const nA = u < A0 ? 0 : Math.min(NA, 1 + Math.floor(seg(u, A0, A1 - 0.1) * NA));
+    if (nA > 0) {
+      const size = 140;
+      ctx.save(); ctx.font = `${size}px Luckiest`;
+      const aw = ctx.measureText('A').width * 0.92; ctx.restore();
+      const fit = Math.min(1, 980 / (aw * nA));
+      const rainbow = ['#ff1744', '#ff9100', '#ffea00', '#76ff03', '#00e5ff', '#2979ff', '#d500f9', '#ff4081', '#ffffff'];
+      for (let i = 0; i < nA; i++) {
+        const born = A0 + i * ((A1 - A0 - 0.1) / NA);
+        const sc = easeOutBack(seg(u, born, born + 0.25), 3) * fit;
+        const x = W / 2 + (i - (nA - 1) / 2) * aw * fit;
+        const y = 1420 + Math.sin(t * 12 + i * 0.8) * 20 * (u < A1 ? 1 : 0.4);
+        const c = rainbow[i % rainbow.length];
+        fancyText('A', x, y, size, {
+          sx: sc * (1 + Math.sin(t * 20 + i) * 0.06), sy: sc, rot: Math.sin(t * 9 + i) * 0.12,
+          colors: ['#ffffff', c, c], stroke: '#2a0059',
+        });
+      }
+    }
+    const kL = seg(u, A1, A1 + 0.35);
+    if (kL > 0) {
+      const sc = lerp(4, 1, easeOutElastic(kL));
+      fancyText('L!', W / 2, 1640, 250, {
+        sx: sc, sy: sc, rot: -0.06 + Math.sin(t * 8) * 0.03, alpha: clamp(kL * 5),
+        colors: ['#fff3f3', '#ff3d57', '#c4001d'], stroke: '#3a0010', outer: '#ffe600',
+      });
+    }
+  }
+
+  // ================= gargalhada final (selfie) =================
+  if (cur && cur.kind === 'selfie') {
+    const u = t - SEL.start;
+    bottomShade(1.2);
+    marquee(t, 1);
+    liveBadge(t);
+    showTag(t);
+    const k = seg(u, 0.1, 0.5);
+    if (k > 0) {
+      const sc = easeOutElastic(k) * (1 + Math.sin(t * 5) * 0.03);
+      fancyText('SENSACIONAL!', W / 2, 1500, 170, {
+        maxWidth: 980, sx: sc, sy: sc, rot: -0.05 + Math.sin(t * 4) * 0.03,
+        colors: ['#fffbd0', '#ffd500', '#ff9800', '#ff6a00'],
+      });
+    }
+    for (let i = 0; i < 8; i++) {
+      sparkle(140 + hash(i + 40) * 800, 300 + hash(i + 70) * 1300, 36 * Math.max(0, Math.sin(t * 5 + i * 2.1)), seg(u, 0.3, 0.6));
+    }
+  }
+
+  // ================= encerramento (opaco) =================
+  if (inFinale) {
+    sunburst(W / 2, 860, t * 0.25, '#ffcc00', '#ff8800');
+    marquee(t, 1);
+    drawLogo(t, F + 0.05, 1.4);
+    ribbon(W / 2, 1450, 820, 104, 'O MAIS SENSACIONAL DA TV!', t, seg(t, F + 0.9, F + 1.3));
+    liveBadge(t);
+  }
+
+  drawConfetti(t);
+
+  // flashes nas viradas
+  const flash = (at, len, a = 0.9) => (t >= at && t < at + len) ? (1 - (t - at) / len) * a : 0;
+  let f = Math.max(flash(3.0, 0.35), flash(KAR.start + 3.3, 0.25), flash(F, 0.35));
+  for (const s of SEGS) f = Math.max(f, flash(s.start, 0.12, 0.7));
+  if (f > 0) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = `rgba(255,255,255,${f})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+}
+
+window.DURATION = TL.total;
+window.render = render;
+window.ready = Promise.all([
+  document.fonts.load('100px Luckiest'),
+  document.fonts.load('100px Bungee'),
+  document.fonts.load('100px "Noto Color Emoji"', '🎤👅🚗🥇🥷👍😂💃🕺🔥☔🥴🤪⚡'),
+]).then(() => true);
+</script>
+</body>
+</html>
