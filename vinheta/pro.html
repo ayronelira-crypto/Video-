@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Gleidston Show Abertura</title>
+<style>
+  @font-face { font-family: 'Playfair'; font-style: italic; src: url(fonts/PlayfairItalic.woff2) format('woff2'); }
+  @font-face { font-family: 'PlayfairR'; src: url(fonts/Playfair.woff2) format('woff2'); }
+  @font-face { font-family: 'Bebas'; src: url(fonts/BebasNeue.woff2) format('woff2'); }
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script src="pro_timeline.js"></script>
+<script>
+// =====================================================================
+//  SENSACIONAL GLEIDSTON SHOW · abertura cinematográfica (camada gráfica)
+//  Renderizada com transparência sobre build_pro/base.mp4.
+// =====================================================================
+const W = 1080, H = 1920;
+const TL = window.TIMELINE, SEGS = TL.segs;
+const KAR = SEGS.find(s => s.kind === 'karaoke');
+const SEL = SEGS.find(s => s.kind === 'selfie');
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const lerp = (a, b, k) => a + (b - a) * k;
+const eOut = k => 1 - Math.pow(1 - k, 3);
+const eOut5 = k => 1 - Math.pow(1 - k, 5);
+const eIO = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+const GOLD_DARK = '#6e5115', GOLD = '#d4af37', GOLD_LIGHT = '#f8eac0';
+
+// ---------- tipografia ----------
+function text(str, x, y, o = {}) {
+  ctx.save();
+  ctx.font = o.font;
+  ctx.letterSpacing = (o.spacing || 0) + 'px';
+  ctx.textAlign = o.align || 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.globalAlpha = o.alpha ?? 1;
+  // compensa o espaçamento extra após a última letra
+  const dx = (o.align || 'center') === 'center' ? (o.spacing || 0) / 2 : 0;
+  if (o.shadow) {
+    ctx.shadowColor = o.shadow; ctx.shadowBlur = o.shadowBlur ?? 30; ctx.shadowOffsetY = o.shadowY ?? 6;
+  }
+  ctx.fillStyle = o.fill || '#fff';
+  ctx.fillText(str, x + dx, y);
+  ctx.restore();
+}
+
+// preenchimento metálico dourado com faixa de brilho que atravessa
+function goldFill(x0, x1, y0, y1) {
+  // metal escovado: gradiente vertical (topo claro, faixa escura, base quente)
+  const g = ctx.createLinearGradient(0, y0, 0, y1);
+  g.addColorStop(0, '#fff4cf');
+  g.addColorStop(0.3, '#ecd08a');
+  g.addColorStop(0.52, '#c39a3c');
+  g.addColorStop(0.56, '#a77c25');
+  g.addColorStop(0.78, '#e2bd62');
+  g.addColorStop(1, '#8a6420');
+  return g;
+}
+function shineOver(str, x, y, font, spacing, pos, width = 160) {
+  // pos: 0..1 ao longo da largura do texto
+  if (pos <= 0 || pos >= 1) return;
+  ctx.save();
+  ctx.font = font; ctx.letterSpacing = spacing + 'px';
+  const w = ctx.measureText(str).width;
+  const cx = x - w / 2 + pos * w;
+  const g = ctx.createLinearGradient(cx - width, 0, cx + width, 0);
+  g.addColorStop(0, 'rgba(255,255,255,0)');
+  g.addColorStop(0.5, 'rgba(255,255,255,0.85)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.textAlign = 'center';
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillText(str, x + spacing / 2, y);
+  ctx.restore();
+}
+
+// ---------- atmosfera ----------
+function vignette(a) {
+  const g = ctx.createRadialGradient(W / 2, H * 0.48, H * 0.28, W / 2, H * 0.5, H * 0.75);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(1, `rgba(0,0,0,${a})`);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
+function bottomShade(a, from = 1000) {
+  const g = ctx.createLinearGradient(0, from, 0, H);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(0.55, `rgba(0,0,0,${a * 0.55})`);
+  g.addColorStop(1, `rgba(0,0,0,${a})`);
+  ctx.fillStyle = g; ctx.fillRect(0, from, W, H - from);
+}
+function topShade(a) {
+  const g = ctx.createLinearGradient(0, 0, 0, 380);
+  g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, 380);
+}
+function dust(t, alpha, n = 70) {
+  ctx.save();
+  for (let i = 0; i < n; i++) {
+    const sp = 18 + hash(i) * 40;
+    const x = (hash(i + 7) * W + Math.sin(t * 0.4 + i) * 30) % W;
+    const y = H - ((hash(i + 13) * H + t * sp) % (H + 40));
+    const r = 0.8 + hash(i + 21) * 2.4;
+    const tw = 0.35 + 0.65 * Math.abs(Math.sin(t * (0.6 + hash(i + 3)) + i));
+    ctx.globalAlpha = alpha * tw * (0.25 + hash(i + 31) * 0.75);
+    ctx.fillStyle = hash(i + 41) > 0.3 ? '#f2d68a' : '#ffffff';
+    ctx.shadowColor = '#f5d27a'; ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+function anamorphic(x, y, len, a) {
+  if (a <= 0) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = a;
+  let g = ctx.createRadialGradient(x, y, 0, x, y, 180);
+  g.addColorStop(0, 'rgba(255,240,205,0.9)'); g.addColorStop(1, 'rgba(255,200,120,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 180, 0, Math.PI * 2); ctx.fill();
+  g = ctx.createLinearGradient(x - len, 0, x + len, 0);
+  g.addColorStop(0, 'rgba(255,190,110,0)'); g.addColorStop(0.5, 'rgba(255,236,200,0.9)'); g.addColorStop(1, 'rgba(255,190,110,0)');
+  ctx.fillStyle = g; ctx.fillRect(x - len, y - 3, len * 2, 6);
+  ctx.globalAlpha = a * 0.35; ctx.fillRect(x - len, y - 14, len * 2, 28);
+  ctx.restore();
+}
+function lightLeak(u, side) {
+  const k = seg(u, 0, 0.45);
+  if (k <= 0 || k >= 1) return;
+  const a = Math.sin(k * Math.PI) * 0.55;
+  const x = side > 0 ? lerp(-200, W + 200, eOut(k)) : lerp(W + 200, -200, eOut(k));
+  const g = ctx.createRadialGradient(x, H * 0.35, 0, x, H * 0.35, 900);
+  g.addColorStop(0, `rgba(255,170,80,${a})`);
+  g.addColorStop(0.4, `rgba(255,110,40,${a * 0.45})`);
+  g.addColorStop(1, 'rgba(255,90,20,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
+
+// ---------- marcas ----------
+function monogram(t, a) {
+  if (a <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = a;
+  const x = W - 118, y = 214;
+  ctx.strokeStyle = 'rgba(212,175,55,.9)'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(x, y, 44, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x, y, 38, 0, Math.PI * 2); ctx.lineWidth = 1; ctx.stroke();
+  ctx.restore();
+  text('GS', W - 118, 229, { font: 'italic 700 40px Playfair', fill: GOLD_LIGHT, alpha: a });
+  text('SENSACIONAL GLEIDSTON SHOW', W - 190, 222, {
+    font: '500 21px Inter', spacing: 6, align: 'right', fill: 'rgba(255,255,255,.82)', alpha: a });
+}
+
+// legenda de documentário (terço inferior)
+function lowerThird(s, u) {
+  const out = 1 - seg(u, s.dur - 0.14, s.dur);
+  const x = 84;
+  ctx.save();
+  ctx.translate(-22 * (1 - out), 0);
+  // número
+  const kN = eOut(seg(u, 0.08, 0.35));
+  text(s.kind === 'selfie' ? 'Nº ∞' : `Nº ${s.num}`, x, 1418, {
+    font: '600 27px Inter', spacing: 9, align: 'left', fill: GOLD, alpha: kN * out });
+  // fio dourado
+  const kL = eOut5(seg(u, 0.05, 0.4));
+  ctx.globalAlpha = out;
+  ctx.fillStyle = GOLD;
+  ctx.fillRect(x + 1, 1440, 86 * kL, 3);
+  // título revelado por máscara
+  const kT = eOut5(seg(u, 0.12, 0.5));
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, 1452, W, 170); ctx.clip();
+  text(s.title, x - 4, 1600 + 120 * (1 - kT), {
+    font: '168px Bebas', spacing: 5, align: 'left', fill: '#ffffff', alpha: out,
+    shadow: 'rgba(0,0,0,.5)', shadowBlur: 24 });
+  ctx.restore();
+  // data
+  const kD = eOut(seg(u, 0.3, 0.6));
+  text(s.date, x, 1668, {
+    font: '400 28px Inter', spacing: 8, align: 'left', fill: 'rgba(255,255,255,.78)', alpha: kD * out });
+  ctx.restore();
+}
+
+// ---------- quadro ----------
+function render(t) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.clearRect(0, 0, W, H);
+  const cur = SEGS.find(s => t >= s.start && t < s.start + s.dur);
+
+  // ================= abertura =================
+  if (t < TL.intro) {
+    ctx.fillStyle = '#050506'; ctx.fillRect(0, 0, W, H);
+    const glow = ctx.createRadialGradient(W / 2, 960, 0, W / 2, 960, 900);
+    glow.addColorStop(0, `rgba(60,42,12,${0.55 * seg(t, 0.2, 1.5)})`);
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+    dust(t, seg(t, 0.2, 1.2));
+    // fio dourado
+    const lw = 640 * eIO(seg(t, 0.3, 1.3)) * (1 - eIO(seg(t, 3.0, 3.45)));
+    if (lw > 1) {
+      const g = ctx.createLinearGradient(W / 2 - lw / 2, 0, W / 2 + lw / 2, 0);
+      g.addColorStop(0, 'rgba(212,175,55,0)'); g.addColorStop(0.5, GOLD_LIGHT); g.addColorStop(1, 'rgba(212,175,55,0)');
+      ctx.save(); ctx.shadowColor = GOLD; ctx.shadowBlur = 16;
+      ctx.fillStyle = g; ctx.fillRect(W / 2 - lw / 2, 958, lw, 2.5); ctx.restore();
+    }
+    const a1 = seg(t, 0.5, 1.0) * (1 - seg(t, 1.55, 1.85));
+    text('UMA PRODUÇÃO ORIGINAL', W / 2, 912, {
+      font: '300 30px Inter', spacing: lerp(22, 14, eOut(seg(t, 0.5, 1.8))), fill: 'rgba(255,255,255,.9)', alpha: a1 });
+    const a2 = seg(t, 1.85, 2.35) * (1 - seg(t, 3.05, 3.4));
+    text('Baseado em fatos reais', W / 2, 1050, {
+      font: 'italic 700 66px Playfair', spacing: lerp(10, 1, eOut(seg(t, 1.85, 3.2))), fill: goldFill(0, 0, 1050 - 50, 1050 + 8), alpha: a2 });
+    anamorphic(lerp(-100, W + 100, eIO(seg(t, 0.35, 1.35))), 959, 520, Math.sin(seg(t, 0.35, 1.35) * Math.PI) * 0.6);
+  }
+
+  // ================= momentos =================
+  if (cur && (cur.kind === 'clip' || cur.kind === 'selfie')) {
+    const u = t - cur.start;
+    vignette(0.62);
+    topShade(0.45);
+    bottomShade(0.82);
+    lightLeak(u, SEGS.indexOf(cur) % 2 ? 1 : -1);
+    monogram(t, 1);
+    lowerThird(cur, u);
+  }
+
+  // ================= bordão =================
+  if (cur && cur.kind === 'karaoke') {
+    const u = t - KAR.start;
+    vignette(0.6);
+    topShade(0.4);
+    bottomShade(0.9, 900);
+    { // faixa escura atrás do bordão para o dourado não brigar com a camisa branca
+      const g = ctx.createLinearGradient(0, 1060, 0, 1520);
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.3, 'rgba(0,0,0,.62)');
+      g.addColorStop(0.7, 'rgba(0,0,0,.62)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 1060, W, 460);
+    }
+    monogram(t, 1);
+    const kS = eOut(seg(u, 0.2, 0.8));
+    text('SOU', W / 2, 1170, {
+      font: '300 50px Inter', spacing: lerp(60, 34, kS), fill: 'rgba(255,255,255,.92)', alpha: kS });
+    const LAT = 4.3;
+    const nf = 1 + seg(u, 0.9, LAT - 0.1) * 11;       // de 1 a 12 letras "A", contínuo
+    const n = Math.floor(nf), frac = nf - n;
+    const withL = u >= LAT;
+    const base = 'SENSACION';
+    ctx.save();
+    ctx.font = 'italic 700 100px Playfair';
+    ctx.letterSpacing = '0px';
+    const wOf = k => ctx.measureText(base + 'A'.repeat(k) + (withL ? 'L' : '')).width;
+    const wNow = lerp(wOf(n), wOf(Math.min(n + 1, 12)), withL ? 0 : frac);
+    ctx.restore();
+    const size = Math.min(150, 100 * 960 / wNow);
+    const kW = eOut(seg(u, 0.5, 1.0));
+    if (kW > 0) {
+      const punch = withL ? 1 + 0.07 * (1 - eOut(seg(u, LAT, LAT + 0.35))) : 1;
+      ctx.save();
+      ctx.translate(W / 2, 1340);
+      ctx.scale(punch, punch);
+      const font = `italic 700 ${size}px Playfair`;
+      const str = base + 'A'.repeat(n) + (withL ? 'L' : '');
+      ctx.font = font;
+      const tw = ctx.measureText(str).width;
+      // sombra suave
+      text(str, 0, 0, { font, fill: 'rgba(0,0,0,.6)', alpha: kW, shadow: 'rgba(0,0,0,.9)', shadowBlur: 40, shadowY: 10 });
+      text(str, 0, 0, { font, fill: goldFill(0, 0, -size * 0.72, size * 0.08), alpha: kW });
+      // a próxima letra "A" surge em fade
+      if (!withL && n < 12 && frac > 0) {
+        ctx.font = font;
+        ctx.save(); ctx.globalAlpha = frac * kW; ctx.fillStyle = goldFill(0, 0, -size * 0.72, size * 0.08);
+        ctx.textAlign = 'left'; ctx.fillText('A', tw / 2, 0); ctx.restore();
+      }
+      shineOver(str, 0, 0, font, 0, ((u * 0.45) % 1.4) - 0.2, 120);
+      ctx.restore();
+    }
+    // fio e assinatura
+    const kR = eOut5(seg(u, 1.0, 1.6));
+    ctx.fillStyle = GOLD; ctx.globalAlpha = 0.9;
+    ctx.fillRect(W / 2 - 60 * kR, 1400, 120 * kR, 2.5);
+    ctx.globalAlpha = 1;
+    text('O BORDÃO', W / 2, 1460, { font: '500 24px Inter', spacing: 12, fill: GOLD, alpha: kR });
+    if (withL) {
+      const f = 1 - seg(u, LAT, LAT + 0.25);
+      ctx.fillStyle = `rgba(255,244,220,${0.6 * f})`; ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  // ================= cartela final =================
+  const T = TL.title;
+  if (t >= T) {
+    const u = t - T;
+    ctx.fillStyle = '#050506'; ctx.fillRect(0, 0, W, H);
+    const glow = ctx.createRadialGradient(W / 2, 980, 0, W / 2, 980, 1000);
+    glow.addColorStop(0, `rgba(78,55,16,${0.7 * seg(u, 0, 0.8)})`);
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+    // feixes de luz sutis
+    ctx.save();
+    ctx.translate(W / 2, 260);
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 7; i++) {
+      const a = -0.5 + i * 0.17 + Math.sin(t * 0.3 + i) * 0.03;
+      ctx.save(); ctx.rotate(a);
+      const g = ctx.createLinearGradient(0, 0, 0, 1700);
+      g.addColorStop(0, `rgba(255,214,140,${0.05 * seg(u, 0.2, 1)})`); g.addColorStop(1, 'rgba(255,214,140,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(6, 0); ctx.lineTo(90, 1700); ctx.lineTo(-90, 1700); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+    dust(t, seg(u, 0, 0.6), 90);
+
+    const sc = lerp(1.06, 1.0, eOut(seg(u, 0, 3.5)));
+    ctx.save();
+    ctx.translate(W / 2, 980); ctx.scale(sc, sc); ctx.translate(-W / 2, -980);
+
+    const kS = eOut(seg(u, 0.1, 1.2));
+    text('Sensacional', W / 2, 820, {
+      font: 'italic 700 92px Playfair', spacing: lerp(26, 3, kS), fill: goldFill(0, 0, 820 - 66, 820 + 10), alpha: kS });
+
+    // GLEIDSTON: revelado do centro para as bordas
+    const kG = eIO(seg(u, 0.3, 1.0));
+    if (kG > 0) {
+      const gf = '268px Bebas';
+      ctx.save();
+      ctx.beginPath(); ctx.rect(W / 2 - 560 * kG, 850, 1120 * kG, 290); ctx.clip();
+      text('GLEIDSTON', W / 2, 1110, { font: gf, spacing: 6, fill: 'rgba(0,0,0,.7)', shadow: 'rgba(0,0,0,1)', shadowBlur: 50, shadowY: 14 });
+      text('GLEIDSTON', W / 2, 1110, { font: gf, spacing: 6, fill: goldFill(0, 0, 1110 - 268 * 0.72, 1110) });
+      shineOver('GLEIDSTON', W / 2, 1110, gf, 6, eIO(seg(u, 1.0, 1.9)) * 1.2 - 0.1, 200);
+      ctx.restore();
+    }
+    // SHOW entre fios
+    const kW = eOut(seg(u, 0.8, 1.5));
+    const rl = 150 * eOut5(seg(u, 0.9, 1.6));
+    ctx.fillStyle = GOLD;
+    ctx.fillRect(W / 2 - 205 - rl, 1197, rl, 2);
+    ctx.fillRect(W / 2 + 205, 1197, rl, 2);
+    text('SHOW', W / 2, 1220, { font: '300 62px Inter', spacing: lerp(70, 42, kW), fill: '#ffffff', alpha: kW });
+    text('TEMPORADA 1', W / 2, 1345, {
+      font: '500 24px Inter', spacing: 14, fill: 'rgba(212,175,55,.85)', alpha: eOut(seg(u, 1.5, 2.0)) });
+    ctx.restore();
+    anamorphic(lerp(-150, W + 150, eIO(seg(u, 0.95, 1.9))), 1010, 620, Math.sin(seg(u, 0.95, 1.9) * Math.PI) * 0.75);
+    // escurece no fim (o Reels volta ao começo, que também é preto)
+    const fo = seg(u, 3.05, 3.5);
+    if (fo > 0) { ctx.fillStyle = `rgba(0,0,0,${fo})`; ctx.fillRect(0, 0, W, H); }
+  }
+
+  // clarão curto em cada corte e no impacto de entrada
+  let fl = 0;
+  for (const s of SEGS) if (t >= s.start && t < s.start + 0.1) fl = Math.max(fl, (1 - (t - s.start) / 0.1) * 0.32);
+  if (t >= T && t < T + 0.25) fl = Math.max(fl, (1 - (t - T) / 0.25) * 0.5);
+  if (fl > 0) { ctx.fillStyle = `rgba(255,246,228,${fl})`; ctx.fillRect(0, 0, W, H); }
+}
+
+window.DURATION = TL.total;
+window.render = render;
+window.ready = Promise.all([
+  document.fonts.load('italic 700 100px Playfair'),
+  document.fonts.load('100px Bebas'),
+  document.fonts.load('300 40px Inter'), document.fonts.load('500 40px Inter'),
+  document.fonts.load('600 40px Inter'), document.fonts.load('400 40px Inter'),
+]).then(() => true);
+</script>
+</body>
+</html>

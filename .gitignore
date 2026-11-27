@@ -2,3 +2,5 @@ vinheta/frames/
 vinheta/trilha.wav
 vinheta/build/
 __pycache__/
+vinheta/build_pro/
+vinheta/build_pro.log
