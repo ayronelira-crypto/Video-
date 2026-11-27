@@ -42,7 +42,7 @@ add(brass([note(67)], 0.11, 0.6), 4.0)
 add(brass([note(67)], 0.11, 0.6), 4.12)
 add(brass([note(67)], 0.11, 0.6), 4.24)
 add(brass([note(60), note(64), note(67), note(72)], 0.75, 0.75), 4.36)
-add(boing(220, 0.5), 4.62, 0.7)              # GLADSTONE assenta
+add(boing(220, 0.5), 4.62, 0.7)              # GLEIDSTON assenta
 add(kick(), 4.62, 1.0)
 add(brass([note(65), note(69), note(72)], 0.22, 0.6), 4.95)
 add(brass([note(67), note(71), note(74)], 0.22, 0.6), 5.2)

@@ -1,5 +1,5 @@
 // =====================================================================
-//  Vinheta "SENSACIONAL GLADSTONE SHOW" — 1080x1920 (9:16), 18 s
+//  Vinheta "SENSACIONAL GLEIDSTON SHOW" — 1080x1920 (9:16), 18 s
 //  Cada quadro é uma função pura do tempo: render(t). Assim a renderização
 //  quadro a quadro (render.js) é determinística e sincroniza com o áudio.
 // =====================================================================
@@ -525,13 +525,13 @@ function drawLogo(t, t0, speed = 1) {
   const cy = 820;
   // "SENSACIONAL" em arco
   arcText('SENSACIONAL', W / 2, cy + 470, 760, 112, t, L(0.0));
-  // "GLADSTONE": desce gigante e assenta com efeito elástico
+  // "GLEIDSTON": desce gigante e assenta com efeito elástico
   const kg = seg(t, L(0.55), L(1.15));
   if (kg > 0) {
     const sc = lerp(3.2, 1, easeOutElastic(kg));
     const wob = Math.sin(t * 5) * 0.02 * seg(t, L(1.4), L(1.8));
     const breathe = 1 + Math.sin(t * 4.2) * 0.025 * seg(t, L(1.4), L(1.8));
-    fancyText('GLADSTONE', W / 2, cy + 40, 230, {
+    fancyText('GLEIDSTON', W / 2, cy + 40, 230, {
       maxWidth: 980, sx: sc * breathe, sy: sc * breathe, rot: wob, alpha: clamp(kg * 4),
       colors: ['#fffbd0', '#ffd500', '#ff9800', '#ff6a00'],
     });

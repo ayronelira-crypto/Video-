@@ -1,4 +1,4 @@
-"""Monta a "vinheta da vida" do Gladstone: abertura de auditório, os melhores
+"""Monta a "vinheta da vida" do Gleidston: abertura de auditório, os melhores
 momentos dos vídeos com legendas, o bordão e o encerramento.
 
 Etapas:

@@ -8,7 +8,7 @@ const path = require('path');
 
 const FPS = 30;
 const dir = __dirname;
-const out = process.argv[2] || path.join(dir, '..', 'Gladstone_Melhores_Momentos.mp4');
+const out = process.argv[2] || path.join(dir, '..', 'Gleidston_Melhores_Momentos.mp4');
 
 (async () => {
   const browser = await chromium.launch();
