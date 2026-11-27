@@ -159,34 +159,57 @@ function monogram(t, a) {
     font: '500 21px Inter', spacing: 6, align: 'right', fill: 'rgba(255,255,255,.82)', alpha: a });
 }
 
-// legenda de documentário (terço inferior)
+// legenda de documentário (terço inferior): número, fio e epíteto
 function lowerThird(s, u) {
-  const out = 1 - seg(u, s.dur - 0.14, s.dur);
-  const x = 84;
+  const out = 1 - eIO(seg(u, s.dur - 0.16, s.dur));
+  const x = 84, base = 1628;
   ctx.save();
-  ctx.translate(-22 * (1 - out), 0);
-  // número
-  const kN = eOut(seg(u, 0.08, 0.35));
-  text(s.kind === 'selfie' ? 'Nº ∞' : `Nº ${s.num}`, x, 1418, {
-    font: '600 27px Inter', spacing: 9, align: 'left', fill: GOLD, alpha: kN * out });
-  // fio dourado
-  const kL = eOut5(seg(u, 0.05, 0.4));
+  ctx.translate(-26 * (1 - out), 0);
   ctx.globalAlpha = out;
+  const kN = eOut(seg(u, 0.04, 0.3));
+  text(`Nº ${s.num}`, x, 1452, { font: '600 25px Inter', spacing: 9, align: 'left', fill: GOLD, alpha: kN * out });
+  const kL = eOut5(seg(u, 0.02, 0.4));
   ctx.fillStyle = GOLD;
-  ctx.fillRect(x + 1, 1440, 86 * kL, 3);
-  // título revelado por máscara
-  const kT = eOut5(seg(u, 0.12, 0.5));
+  ctx.fillRect(x + 1, 1474, 72 * kL, 2.5);
+  // letras sobem uma a uma, dentro de uma máscara
+  const font = '150px Bebas', sp = 4;
+  ctx.font = font; ctx.letterSpacing = sp + 'px';
   ctx.save();
-  ctx.beginPath(); ctx.rect(0, 1452, W, 170); ctx.clip();
-  text(s.title, x - 4, 1600 + 120 * (1 - kT), {
-    font: '168px Bebas', spacing: 5, align: 'left', fill: '#ffffff', alpha: out,
-    shadow: 'rgba(0,0,0,.5)', shadowBlur: 24 });
+  ctx.beginPath(); ctx.rect(0, 1490, W, 160); ctx.clip();
+  let cx = x - 3;
+  [...s.title].forEach((ch, i) => {
+    ctx.font = font; ctx.letterSpacing = sp + 'px';
+    const w = ctx.measureText(ch).width;
+    const k = eOut5(seg(u, 0.06 + i * 0.012, 0.32 + i * 0.012));
+    text(ch, cx, base + 150 * (1 - k), { font, spacing: sp, align: 'left', fill: '#ffffff', alpha: out,
+      shadow: 'rgba(0,0,0,.45)', shadowBlur: 22 });
+    cx += w;
+  });
   ctx.restore();
-  // data
-  const kD = eOut(seg(u, 0.3, 0.6));
-  text(s.date, x, 1668, {
-    font: '400 28px Inter', spacing: 8, align: 'left', fill: 'rgba(255,255,255,.78)', alpha: kD * out });
   ctx.restore();
+}
+
+// cartela de trailer: duas linhas, a segunda em dourado
+function card(s, u) {
+  ctx.fillStyle = '#040405'; ctx.fillRect(0, 0, W, H);
+  const glow = ctx.createRadialGradient(W / 2, 960, 0, W / 2, 960, 800);
+  glow.addColorStop(0, 'rgba(70,48,14,.55)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+  dust(u + s.start, 0.6, 50);
+  const fadeOut = 1 - seg(u, s.dur - 0.14, s.dur);
+  const sc = lerp(1.0, 1.045, u / s.dur);
+  ctx.save();
+  ctx.translate(W / 2, 960); ctx.scale(sc, sc); ctx.translate(-W / 2, -960);
+  const k1 = eOut(seg(u, 0.0, 0.35));
+  text(s.line1, W / 2, 925, { font: '700 58px PlayfairR', spacing: lerp(24, 10, eOut(seg(u, 0, 1))),
+    fill: '#f4f1ea', alpha: k1 * fadeOut });
+  const k2 = eOut(seg(u, 0.18, 0.55));
+  const f2 = 'italic 700 96px Playfair';
+  text(s.line2, W / 2, 1050, { font: f2, spacing: lerp(14, 2, eOut(seg(u, 0.18, 1))),
+    fill: goldFill(0, 0, 1050 - 70, 1050 + 10), alpha: k2 * fadeOut });
+  shineOver(s.line2, W / 2, 1050, f2, 2, eIO(seg(u, 0.35, 0.95)) * 1.2 - 0.1, 150);
+  ctx.restore();
+  anamorphic(lerp(-120, W + 120, eIO(seg(u, 0.05, 0.8))), 990, 560, Math.sin(seg(u, 0.05, 0.8) * Math.PI) * 0.55 * fadeOut);
 }
 
 // ---------- quadro ----------
@@ -206,20 +229,20 @@ function render(t) {
     ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
     dust(t, seg(t, 0.2, 1.2));
     // fio dourado
-    const lw = 640 * eIO(seg(t, 0.3, 1.3)) * (1 - eIO(seg(t, 3.0, 3.45)));
+    const lw = 640 * eIO(seg(t, 0.25, 1.1)) * (1 - eIO(seg(t, 2.55, 2.95)));
     if (lw > 1) {
       const g = ctx.createLinearGradient(W / 2 - lw / 2, 0, W / 2 + lw / 2, 0);
       g.addColorStop(0, 'rgba(212,175,55,0)'); g.addColorStop(0.5, GOLD_LIGHT); g.addColorStop(1, 'rgba(212,175,55,0)');
       ctx.save(); ctx.shadowColor = GOLD; ctx.shadowBlur = 16;
       ctx.fillStyle = g; ctx.fillRect(W / 2 - lw / 2, 958, lw, 2.5); ctx.restore();
     }
-    const a1 = seg(t, 0.5, 1.0) * (1 - seg(t, 1.55, 1.85));
+    const a1 = seg(t, 0.35, 0.8) * (1 - seg(t, 1.3, 1.55));
     text('UMA PRODUÇÃO ORIGINAL', W / 2, 912, {
-      font: '300 30px Inter', spacing: lerp(22, 14, eOut(seg(t, 0.5, 1.8))), fill: 'rgba(255,255,255,.9)', alpha: a1 });
-    const a2 = seg(t, 1.85, 2.35) * (1 - seg(t, 3.05, 3.4));
+      font: '300 30px Inter', spacing: lerp(22, 14, eOut(seg(t, 0.35, 1.55))), fill: 'rgba(255,255,255,.9)', alpha: a1 });
+    const a2 = seg(t, 1.55, 1.95) * (1 - seg(t, 2.6, 2.95));
     text('Baseado em fatos reais', W / 2, 1050, {
-      font: 'italic 700 66px Playfair', spacing: lerp(10, 1, eOut(seg(t, 1.85, 3.2))), fill: goldFill(0, 0, 1050 - 50, 1050 + 8), alpha: a2 });
-    anamorphic(lerp(-100, W + 100, eIO(seg(t, 0.35, 1.35))), 959, 520, Math.sin(seg(t, 0.35, 1.35) * Math.PI) * 0.6);
+      font: 'italic 700 66px Playfair', spacing: lerp(10, 1, eOut(seg(t, 1.55, 2.95))), fill: goldFill(0, 0, 1050 - 50, 1050 + 8), alpha: a2 });
+    anamorphic(lerp(-100, W + 100, eIO(seg(t, 0.3, 1.2))), 959, 520, Math.sin(seg(t, 0.3, 1.2) * Math.PI) * 0.6);
   }
 
   // ================= momentos =================
@@ -228,10 +251,14 @@ function render(t) {
     vignette(0.62);
     topShade(0.45);
     bottomShade(0.82);
-    lightLeak(u, SEGS.indexOf(cur) % 2 ? 1 : -1);
+    const idx = SEGS.indexOf(cur);
+    const prev = SEGS[idx - 1];
+    if (!prev || prev.kind === 'card') lightLeak(u, idx % 2 ? 1 : -1);
     monogram(t, 1);
     lowerThird(cur, u);
   }
+
+  if (cur && cur.kind === 'card') card(cur, t - cur.start);
 
   // ================= bordão =================
   if (cur && cur.kind === 'karaoke') {
@@ -320,7 +347,7 @@ function render(t) {
     ctx.restore();
     dust(t, seg(u, 0, 0.6), 90);
 
-    const sc = lerp(1.06, 1.0, eOut(seg(u, 0, 3.5)));
+    const sc = lerp(1.06, 1.0, eOut(seg(u, 0, 4.0)));
     ctx.save();
     ctx.translate(W / 2, 980); ctx.scale(sc, sc); ctx.translate(-W / 2, -980);
 
@@ -351,14 +378,14 @@ function render(t) {
     ctx.restore();
     anamorphic(lerp(-150, W + 150, eIO(seg(u, 0.95, 1.9))), 1010, 620, Math.sin(seg(u, 0.95, 1.9) * Math.PI) * 0.75);
     // escurece no fim (o Reels volta ao começo, que também é preto)
-    const fo = seg(u, 3.05, 3.5);
+    const fo = seg(u, 3.45, 4.0);
     if (fo > 0) { ctx.fillStyle = `rgba(0,0,0,${fo})`; ctx.fillRect(0, 0, W, H); }
   }
 
-  // clarão curto em cada corte e no impacto de entrada
+  // clarão apenas nos impactos principais (entrada do primeiro bloco e cartela final)
   let fl = 0;
-  for (const s of SEGS) if (t >= s.start && t < s.start + 0.1) fl = Math.max(fl, (1 - (t - s.start) / 0.1) * 0.32);
-  if (t >= T && t < T + 0.25) fl = Math.max(fl, (1 - (t - T) / 0.25) * 0.5);
+  const hit = (at, len, a) => (t >= at && t < at + len) ? (1 - (t - at) / len) * a : 0;
+  fl = Math.max(hit(TL.intro, 0.2, 0.35), hit(T, 0.25, 0.45));
   if (fl > 0) { ctx.fillStyle = `rgba(255,246,228,${fl})`; ctx.fillRect(0, 0, W, H); }
 }
 
@@ -366,7 +393,7 @@ window.DURATION = TL.total;
 window.render = render;
 window.ready = Promise.all([
   document.fonts.load('italic 700 100px Playfair'),
-  document.fonts.load('100px Bebas'),
+  document.fonts.load('100px Bebas'), document.fonts.load('700 60px PlayfairR'),
   document.fonts.load('300 40px Inter'), document.fonts.load('500 40px Inter'),
   document.fonts.load('600 40px Inter'), document.fonts.load('400 40px Inter'),
 ]).then(() => true);
