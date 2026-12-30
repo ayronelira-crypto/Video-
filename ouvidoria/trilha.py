@@ -42,8 +42,8 @@ while t0+b*B<end-1.6:
     b+=1
 for i,n in enumerate((48,55,60,64,67,72)): put(M,mar(n+12,1.8),t0+b*B+i*.03,.16); put(M,pad(n,1.8),t0+b*B,.05)
 # abertura: tensão grave até a resposta
-t=tt(3.9); put(X,flt(signal.sawtooth(2*np.pi*55*t)+signal.sawtooth(2*np.pi*55.4*t),300,'low')*(t/3.9)**1.2*np.clip((3.9-t)/.05,0,1),0,.13)
-put(X,boom(),2.62,.55); put(X,ding(79),t0+.02,.10)
+A=t0; t=tt(A); put(X,flt(signal.sawtooth(2*np.pi*55*t)+signal.sawtooth(2*np.pi*55.4*t),300,'low')*(t/A)**1.2*np.clip((A-t)/.05,0,1),0,.13)
+put(X,ding(79),t0+.02,.10)
 for s in T['segs'][2:]: put(X,whoosh(),s['start']-.42,.42)
 for n,x in (('3359',15.38),('3359',16.14),('3359',17.0),('3359',8.45),('3359',18.55),('3370',3.8)): put(X,popf(),at(n,x),.22)
 put(X,whoosh(.3),at('3359',21.92),.4)

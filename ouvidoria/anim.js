@@ -68,7 +68,6 @@ function render(t){
   cap.style.top=up?'1150px':'1395px'; cap.style.transform=`translateY(${(1-p)*24}px)`; cap.style.opacity=.3+.7*p;
   [...cap.children].forEach((e,i)=>{const w=c.w[i],nx=c.w[i+1],on=t>=w.a-.04&&(!nx||t<nx.a-.04);e.style.color=on?'var(--am)':'#fff';e.style.transform=on?`scale(${1+.07*Math.sin(Math.PI*cl((t-w.a+.04)/.2))})`:''});
  }
- {const e=$('#hook'),a=2.62;if(show(e,t>=a&&t<3.9)){const p=back((t-a)/.25);e.style.opacity=cl((t-a)/.08);e.style.transform=`scale(${1.35-.35*p+.02*(t-a)})`}}
  {const e=$('#ask'),[p,o]=vis(t,ASK[0]-.1,ASK[1]);if(show(e,o>0&&t>=ASK[0]-.1)){e.style.opacity=o;e.style.transform=`translateY(${(1-p)*120}px)`;[...e.querySelectorAll('.q span')].forEach((s,i)=>s.style.opacity=t>=askW[i].a-.05?1:.22)}}
  {const e=$('#chips'),ts=[15.38,16.14,17.0].map(x=>G('3359',x)),end=G('3359',17.75);if(show(e,t>ts[0]&&t<end)){e.style.opacity=1-cl((t-end+.2)/.2);[...e.children].forEach((d,i)=>pop(d,t,ts[i]))}}
  {const e=$('#dem'),a=G('3359',18.5),x=G('3359',21.95),b=G('3359',22.75);if(show(e,t>a&&t<b)){const [p,o]=vis(t,a,b);e.style.opacity=o;e.style.transform=`translateY(${(1-p)*60}px)`;$('#dem i').style.width=io((t-x)/.3)*100+'%'}}
