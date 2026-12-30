@@ -6,7 +6,7 @@ from timeline import T, FPS
 SRC, OUT = sys.argv[1:3]; W, H = 1080, 1920; cv2.setNumThreads(1)
 VF = ("zscale=tin=arib-std-b67:min=bt2020nc:pin=bt2020:rin=tv:t=linear:npl=175,format=gbrpf32le,zscale=p=bt709,"
       "tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,eq=saturation=%s:contrast=1.03:gamma=%s,colorbalance=bm=.03:rm=-.015,fps=30,format=bgr24")
-LOOK = {'3355':(.86,1.06),'3359':(.90,1.12),'3370':(.84,1.08),'3988':(.92,1.10),'3361':(.94,1.06),'3360':(.88,1.10),'3986':(.94,1.08)}
+LOOK = {'6624':(.90,1.06),'4537':(.90,1.05),'3355':(.86,1.06),'3359':(.90,1.12),'3370':(.84,1.08),'3988':(.92,1.10),'3361':(.94,1.06),'3360':(.88,1.10),'3986':(.94,1.08)}
 def blur_booklet(im):
     hsv = cv2.cvtColor(im, cv2.COLOR_BGR2HSV)
     m = ((hsv[...,0]>168)|(hsv[...,0]<4)) & (hsv[...,1]>115) & (hsv[...,2]>60)
@@ -35,12 +35,12 @@ def zoom(s, t):    # aproximação lenta e contínua, sem saltos
     for tz, v in zs[1:]: z += (v-z)*io((t-tz+.25)/.9)
     return 1+(z-1)*.6+.0035*max(0, t-s['ss']+.3)
 def seg(j):
-    s = SG[j]; a, b = folga(j); n = s['frames']+a+b; ini = s['ss']-a/FPS
+    s = SG[j]; a, b = folga(j); n = s['frames']+a+b; ini = s['ss']-a/FPS; pre = max(0, round(-ini*FPS))   # sem sobra antes da fala: segura o 1º quadro
     enc = sp.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','bgr24','-s',f'{W}x{H}','-r','30','-i','-','-c:v','libx264rgb','-preset','ultrafast','-crf','8','-threads','2',f'{OUT}/x{j:02d}.mkv'],stdin=sp.PIPE)
-    dec = sp.Popen(['ffmpeg','-v','error','-threads','2','-ss',f'{ini:.4f}','-i',f"{SRC}/{s['name']}.mov",'-an','-vf',VF%LOOK[s['name']],'-frames:v',str(n),'-f','rawvideo','-'],stdout=sp.PIPE)
+    dec = sp.Popen(['ffmpeg','-v','error','-threads','2','-ss',f'{max(0,ini):.4f}','-i',f"{SRC}/{s['name']}.mov",'-an','-vf',VF%LOOK[s['name']],'-frames:v',str(n),'-f','rawvideo','-'],stdout=sp.PIPE)
     last = None
     for k in range(n):
-        r = dec.stdout.read(W*H*3)
+        r = b'' if 0 < k <= pre else dec.stdout.read(W*H*3)
         if len(r) == W*H*3: last = np.frombuffer(r,np.uint8).reshape(H,W,3)
         im = blur_booklet(last) if s['name'] == '3355' else last
         z = zoom(s, ini+k/FPS); fx, fy = s['focus'][0]*W, s['focus'][1]*H
@@ -73,11 +73,12 @@ def voice():
     SR=48000; buf=np.zeros(int(T['total']*SR)+SR,np.float32)
     for s in T['segs']:
         if s['kind']!='clip': continue
+        d0=max(0,-s['ss'])
         af='highpass=f=85,afftdn=nr=10:nf=-38,'
         af+='acompressor=threshold=-22dB:ratio=3.5:attack=4:release=140:makeup=2,equalizer=f=3200:t=q:w=1.2:g=2,loudnorm=I=-16:TP=-2:LRA=7,'
-        af+=f"afade=t=in:d=0.05,afade=t=out:st={s['dur']-.12}:d=0.12"
-        r=sp.run(['ffmpeg','-v','error','-ss',str(s['ss']),'-t',str(s['dur']),'-i',f"{SRC}/{s['name']}.mov",'-vn','-af',af,'-ac','1','-ar',str(SR),'-f','f32le','-'],capture_output=True,check=True)
-        x=np.frombuffer(r.stdout,np.float32); i=int(s['start']*SR); buf[i:i+len(x)]+=x
+        af+=f"afade=t=in:d=0.05,afade=t=out:st={s['dur']-d0-.12}:d=0.12"
+        r=sp.run(['ffmpeg','-v','error','-ss',str(max(0,s['ss'])),'-t',str(s['dur']-d0),'-i',f"{SRC}/{s['name']}.mov",'-vn','-af',af,'-ac','1','-ar',str(SR),'-f','f32le','-'],capture_output=True,check=True)
+        x=np.frombuffer(r.stdout,np.float32); i=int((s['start']+d0)*SR); buf[i:i+len(x)]+=x
     buf[:int(T['total']*SR)].tofile(f'{OUT}/voz.f32')
 if __name__=='__main__':
     voice()

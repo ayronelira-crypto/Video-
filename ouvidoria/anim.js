@@ -13,10 +13,11 @@ const I={
  down:'<path d="M32 8v46M12 36l20 20 20-20"/>', send:'<path d="M58 6 28 36M58 6 40 58 28 36 6 24Z"/>', check:'<path d="M12 34l14 14 26-30"/>',
  ball:'<circle cx="32" cy="32" r="27"/><path fill="currentColor" d="M32 21l10.500 7.600-4 12.300h-13l-4-12.300Z"/><path d="M32 21V5M42.500 28.600 57.700 24M38.500 41l9.400 13M25.500 41l-9.400 13M21.500 28.600 6.300 24"/>'};
 const svg=(k,x='')=>`<svg viewBox="0 0 64 64" ${x}>${I[k]}</svg>`;
-const CAT={sug:['bulb','Sugestão','Sua ideia vira melhoria','--am'],sol:['lamp','Solicitação','Iluminação, ruas e serviços','--az'],
+const CAT={sug:['bulb','Sugestão','Ideias para o atendimento','--am'],sol:['lamp','Solicitação','Iluminação, ruas e serviços','--az'],
            den:['horn','Denúncia','Zona rural e fiscalização','--co'],elo:['heart','Elogio','Reconheça um bom atendimento','--li']};
-const BD=[['sol','3988'],['den','3361'],['elo','3360']];
-$('#badges').innerHTML=BD.map(([k])=>{const c=CAT[k];return `<div class="badge abs"><div class="ic" style="background:var(${c[3]})">${svg(c[0])}</div><div><div class="b">${c[1]}</div><p>${c[2]}</p></div></div>`}).join('');
+const BC={...CAT,esp:['ball','Esporte','Sugira eventos e melhorias','--am']};
+const BD=[['sug','6624'],['esp','4537'],['sol','3988'],['den','3361'],['elo','3360']];
+$('#badges').innerHTML=BD.map(([k])=>{const c=BC[k];return `<div class="badge abs"><div class="ic" style="background:var(${c[3]})">${svg(c[0])}</div><div><div class="b">${c[1]}</div><p>${c[2]}</p></div></div>`}).join('');
 $('#badges').style.cssText='inset:0';
 $('#arr').innerHTML=svg('down')+svg('down');
 // nervuras inspiradas na cobertura do santuário que aparece na marca
@@ -26,18 +27,6 @@ const C={
 menu:`<div class="card abs" style="background:var(--g)">${ribs('#2b7a67',.55)}
  <h1 class="abs" style="left:80px;top:300px;font-size:128px;width:940px">${words('4 formas de falar com / a Prefeitura')}</h1>
  ${Object.values(CAT).map((c,i)=>`<div class="abs row" style="left:80px;top:${800+i*190}px;display:flex;gap:40px;align-items:center"><div class="ic" style="background:var(${c[3]})">${svg(c[0])}</div><div class="b" style="font-size:100px">${c[1]}</div></div>`).join('')}</div>`,
-sugestao:`<div class="card abs" style="background:var(--cr);color:var(--g)">${ribs('#0B3329',.09)}
- <div class="abs ico" style="left:80px;top:240px"><div class="ic" style="background:var(--am)">${svg('bulb')}</div></div>
- <h1 class="abs" style="left:80px;top:445px;width:940px;font-size:102px">${words('Sabe aquela ideia para aperfeiçoar o atendimento no nosso município?')}</h1>
- <div class="abs msg" style="left:80px;right:80px;top:1080px;background:#fff;border:3px solid #d9d3c0;border-radius:36px;padding:44px 48px;height:250px;font-size:56px;font-weight:700;line-height:1.2"></div>
- <div class="abs btn pill" style="left:80px;right:80px;top:1370px;background:var(--g);color:#fff;font-size:62px;padding:38px 50px;display:flex;justify-content:space-between;align-items:center"><span>Envie como sugestão</span>${svg('send','style="width:74px;height:74px;color:var(--am);overflow:visible"')}</div></div>`,
-esporte:`<div class="card abs" style="background:var(--g2)">
- <svg class="abs campo" viewBox="0 0 1080 1920" style="inset:0;stroke:#fff;stroke-width:4;opacity:.22"><path pathLength="1" d="M60 -20V1940M1020 -20V1940M60 1010H1020"/><circle pathLength="1" cx="540" cy="1010" r="230"/><path pathLength="1" d="M270 -20V230H810V-20M270 1940V1690H810V1940"/></svg>
- <div class="abs ico" style="left:80px;top:340px"><div class="ic" style="background:var(--am)">${svg('ball')}</div></div>
- <h1 class="abs" style="left:80px;top:560px;width:940px;font-size:124px">${words('No esporte, a torcida também faz diferença.')}</h1>
- <div class="abs p1 pill" style="left:80px;top:1130px;background:#fff;color:var(--g);font-size:62px;padding:28px 44px 32px">Sugira um evento</div>
- <div class="abs p2 pill" style="left:80px;top:1285px;background:#fff;color:var(--g);font-size:62px;padding:28px 44px 32px">Proponha uma melhoria</div>
- <div class="abs p3 b" style="left:80px;top:1465px;font-size:70px;color:var(--am)">Mande sua ideia pra gente.</div></div>`,
 final:`<div class="card abs" style="background:var(--g)">${ribs('#2b7a67',.55)}
  <img class="abs lg" src="assets/logo.png" style="left:350px;top:230px;width:380px">
  <h1 class="abs" style="left:60px;right:60px;top:740px;text-align:center;font-size:118px">${words('Sua voz constrói / a nossa cidade.')}</h1>
@@ -86,12 +75,6 @@ function render(t){
   q.style.clipPath=sai?`inset(0 ${Math.max(0,1080-X-302*e)}px 0 0)`:''; q.style.filter=sai?`brightness(${1-.45*e})`:'';
   ribsAt(q,t);
   if(s.name==='menu'){wordsIn(q,.2,u);q.querySelectorAll('.row').forEach((r,i)=>pop(r,u,.75+i*.28,50))}
-  if(s.name==='sugestao'){pop(q.querySelector('.ico'),u,.2,40);wordsIn(q,.4,u,.12);
-   const m=q.querySelector('.msg');pop(m,u,2.5,60);const f='Minha ideia para melhorar o atendimento é…',n=Math.floor(cl((u-2.9)/1.7)*f.length);m.innerHTML=f.slice(0,n)+`<i style="display:inline-block;width:5px;height:1em;vertical-align:-.15em;margin-left:4px;background:var(--am);opacity:${u%.8<.45?1:0}"></i>`;
-   pop(q.querySelector('.btn'),u,3.7,60)}
-  if(s.name==='esporte'){q.querySelectorAll('.campo *').forEach(e=>{e.style.strokeDasharray=1;e.style.strokeDashoffset=1-io(u/1.3)});
-   pop(q.querySelector('.ico'),u,.2,40);q.querySelector('.ico svg').style.transform=`rotate(${out3(u/2.4)*180}deg)`;
-   wordsIn(q,.4,u,.12);pop(q.querySelector('.p1'),u,2.2,50);pop(q.querySelector('.p2'),u,2.8,50);pop(q.querySelector('.p3'),u,3.7,50)}
   if(s.name==='final'){pop(q.querySelector('.lg'),u,.25,40);wordsIn(q,.55,u,.08);pop(q.querySelector('.qr'),u,1.1,50);pop(q.querySelector('.u'),u,1.4,50)}
  }
  const L=$('#tr'); if(show(L,ct!==undefined)){L.style.transform=`translateX(${X}px)`;L.style.opacity=Math.min(1,Math.sin(Math.PI*e)*5)}
