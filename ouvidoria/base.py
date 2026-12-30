@@ -24,29 +24,51 @@ def blur_booklet(im):
     k = max(24, s*.13); q=4
     b = cv2.resize(cv2.GaussianBlur(cv2.resize(im,(W//q,H//q)),(0,0),k/q),(W,H))
     return (im*(1-a)+b*a).astype(np.uint8)
+H2 = 9   # meia transição, em quadros (0,3 s de cada lado do corte)
+SG = T['segs']
+def folga(j):      # o primeiro corte é seco; os demais têm transição
+    return (0 if j <= 1 else H2), (0 if j == 0 or j == len(SG)-1 else H2)
+def io(x):
+    x = min(1, max(0, x)); return 4*x**3 if x < .5 else 1-(-2*x+2)**3/2
+def zoom(s, t):    # aproximação lenta e contínua, sem saltos
+    zs = s['zooms']; z = zs[0][1]
+    for tz, v in zs[1:]: z += (v-z)*io((t-tz+.25)/.9)
+    return 1+(z-1)*.6+.0035*max(0, t-s['ss']+.3)
 def seg(j):
-    s = T['segs'][j]; out = f'{OUT}/seg{j:02d}.mp4'; n = s['frames']
-    enc = sp.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','bgr24','-s',f'{W}x{H}','-r','30','-i','-','-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','14','-threads','2','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',out],stdin=sp.PIPE)
-    if s['kind']=='card':
-        z = np.zeros((H,W,3),np.uint8); z[:] = (41,51,11)
-        for _ in range(n): enc.stdin.write(z.tobytes())
-    else:
-        dec = sp.Popen(['ffmpeg','-v','error','-threads','2','-ss',str(s['ss']),'-i',f"{SRC}/{s['name']}.mov",'-an','-vf',VF%LOOK[s['name']],'-frames:v',str(n),'-f','rawvideo','-'],stdout=sp.PIPE)
-        last=None
-        for k in range(n):
-            b = dec.stdout.read(W*H*3)
-            if len(b)==W*H*3: last = np.frombuffer(b,np.uint8).reshape(H,W,3)
-            im = last; t = s['ss']+k/FPS
-            if s['name']=='3355': im = blur_booklet(im)
-            zs = [z for z in s['zooms'] if z[0]<=t+1e-6] or [s['zooms'][0]]
-            z = zs[-1][1]*(1+.010*max(0,t-max(zs[-1][0],s['ss']))**.9)   # avanço lento de câmera
-            if z>1.0005:
-                fx,fy = s['focus'][0]*W, s['focus'][1]*H
-                im = cv2.warpAffine(im, np.float32([[z,0,fx-z*fx],[0,z,fy-z*fy]]), (W,H), flags=cv2.INTER_CUBIC)
-            enc.stdin.write(im.tobytes())
-        dec.kill()
-    enc.stdin.close(); assert enc.wait()==0
+    s = SG[j]; a, b = folga(j); n = s['frames']+a+b; ini = s['ss']-a/FPS
+    enc = sp.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','bgr24','-s',f'{W}x{H}','-r','30','-i','-','-c:v','libx264rgb','-preset','ultrafast','-crf','8','-threads','2',f'{OUT}/x{j:02d}.mkv'],stdin=sp.PIPE)
+    dec = sp.Popen(['ffmpeg','-v','error','-threads','2','-ss',f'{ini:.4f}','-i',f"{SRC}/{s['name']}.mov",'-an','-vf',VF%LOOK[s['name']],'-frames:v',str(n),'-f','rawvideo','-'],stdout=sp.PIPE)
+    last = None
+    for k in range(n):
+        r = dec.stdout.read(W*H*3)
+        if len(r) == W*H*3: last = np.frombuffer(r,np.uint8).reshape(H,W,3)
+        im = blur_booklet(last) if s['name'] == '3355' else last
+        z = zoom(s, ini+k/FPS); fx, fy = s['focus'][0]*W, s['focus'][1]*H
+        if z > 1.0003: im = cv2.warpAffine(im, np.float32([[z,0,fx-z*fx],[0,z,fy-z*fy]]), (W,H), flags=cv2.INTER_CUBIC)
+        enc.stdin.write(im.tobytes())
+    enc.stdin.close(); assert enc.wait() == 0
     return j
+def compor():
+    enc = sp.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','bgr24','-s',f'{W}x{H}','-r','30','-i','-','-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','14','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',f'{OUT}/base.mp4'],stdin=sp.PIPE)
+    dec = {}; fundo = np.zeros((H,W,3),np.uint8); fundo[:] = (41,51,11)
+    for f in range(T['frames']):
+        at = {}
+        for j, s in enumerate(SG):
+            if s['kind'] != 'clip': continue
+            a, b = folga(j)
+            if s['f0']-a <= f < s['f0']+s['frames']+b:
+                if j not in dec: dec[j] = sp.Popen(['ffmpeg','-v','error','-i',f'{OUT}/x{j:02d}.mkv','-f','rawvideo','-pix_fmt','bgr24','-'],stdout=sp.PIPE)
+                at[j] = np.frombuffer(dec[j].stdout.read(W*H*3),np.uint8).reshape(H,W,3)
+        cut = next((j for j in range(2,len(SG)) if -H2 <= f-SG[j]['f0'] < H2), None)
+        if cut is None: im = next(iter(at.values()), fundo)
+        else:
+            e = io((f-SG[cut]['f0']+H2)/(2*H2)); x = int(round(W*(1-e))); v = W*abs(io((f-SG[cut]['f0']+H2+1)/(2*H2))-e)
+            im = fundo.copy(); k = int(v*.3)|1; borra = lambda i: cv2.blur(i,(k,1)) if k > 2 else i
+            if cut-1 in at and x > 0:                       # imagem que sai: recua devagar e escurece
+                d = int(W*.28*e); im[:, :min(x, W-d)] = (borra(at[cut-1])[:, d:d+min(x, W-d)]*(1-.45*e)).astype(np.uint8)
+            if cut in at and x < W: im[:, x:] = borra(at[cut])[:, :W-x]
+        enc.stdin.write(im.tobytes())
+    enc.stdin.close(); assert enc.wait() == 0
 def voice():
     SR=48000; buf=np.zeros(int(T['total']*SR)+SR,np.float32)
     for s in T['segs']:
@@ -59,7 +81,5 @@ def voice():
     buf[:int(T['total']*SR)].tofile(f'{OUT}/voz.f32')
 if __name__=='__main__':
     voice()
-    with ThreadPoolExecutor(3) as ex:
-        for j in ex.map(seg, range(len(T['segs']))): print('seg',j,flush=True)
-    open(f'{OUT}/l.txt','w').write(''.join(f"file 'seg{j:02d}.mp4'\n" for j in range(len(T['segs']))))
-    sp.run(['ffmpeg','-v','error','-y','-f','concat','-i',f'{OUT}/l.txt','-c','copy',f'{OUT}/base.mp4'],check=True)
+    with ThreadPoolExecutor(3) as ex: list(ex.map(seg, [j for j,s in enumerate(SG) if s['kind']=='clip']))
+    compor()
