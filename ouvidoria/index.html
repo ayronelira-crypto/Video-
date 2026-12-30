@@ -1,0 +1,57 @@
+<!doctype html><meta charset="utf-8"><title>Ouvidoria Digital de Patu</title>
+<style>
+@font-face{font-family:Bric;src:url(assets/bric.woff2);font-weight:200 800}
+@font-face{font-family:Fig;src:url(assets/fig.woff2);font-weight:300 900}
+*{box-sizing:border-box;margin:0}
+:root{--g:#0B3329;--g2:#14594A;--cr:#F7F3E8;--am:#FFC23D;--az:#58B7F0;--co:#FF7A59;--li:#8FDB6B}
+html,body{background:transparent}
+#s{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:Fig;color:#fff}
+#s>*,.abs{position:absolute}
+h1,.b{font-family:Bric;font-weight:800;letter-spacing:-.025em;line-height:.98}
+#scrim{left:0;right:0;bottom:0;height:980px;background:linear-gradient(to top,rgba(7,36,29,.86),rgba(7,36,29,.62) 38%,rgba(7,36,29,.28) 68%,transparent)}
+#wm{left:48px;top:112px;width:124px;height:138px;background:var(--g);border-radius:62px 62px 20px 20px;display:grid;place-items:center}
+#wm img{width:88px}
+#cap{left:60px;right:60px;top:1385px;text-align:center;font-weight:800;font-size:76px;line-height:1.1;letter-spacing:-.015em;text-wrap:balance;text-shadow:0 3px 18px rgba(4,24,19,.75)}
+#cap span{display:inline-block;margin:0 .045em}
+#hook{left:0;right:0;top:1330px;text-align:center;font-size:150px;color:var(--am);text-shadow:0 6px 30px rgba(4,24,19,.7)}
+.badge{left:64px;top:1150px;display:flex;align-items:center;gap:30px;transform-origin:0 100%}
+.ic{width:150px;height:150px;border-radius:75px 75px 26px 26px;display:grid;place-items:center;flex:none;color:var(--g)}
+.ic svg{width:92px;height:92px;overflow:visible}
+svg{fill:none;stroke:currentColor;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.badge .b{font-size:96px}.badge p{font-size:40px;font-weight:600;margin-top:10px;text-shadow:0 2px 12px rgba(4,24,19,.8)}
+#ask{left:70px;right:70px;top:1130px;background:#fff;color:var(--g);border-radius:44px 44px 44px 10px;padding:40px 46px 46px}
+#ask .t{display:flex;align-items:center;gap:20px;font-size:34px;font-weight:700;color:#4b6b62;margin-bottom:22px}
+#ask .t i{width:64px;height:64px;border-radius:50%;background:var(--am);display:grid;place-items:center;font:800 40px Bric;color:var(--g)}
+#ask .q{font-size:66px;font-weight:800;line-height:1.12;letter-spacing:-.02em}
+#chips{left:60px;right:60px;top:1225px;display:flex;justify-content:center;gap:22px}
+#chips div{padding:20px 36px 24px;border-radius:26px;font-size:52px;color:var(--g)}
+#dem{left:0;right:0;top:1190px;text-align:center}#dem .b{display:inline-block;position:relative;font-size:150px;padding:0 20px}
+#dem i{position:absolute;left:0;top:54%;height:18px;background:var(--co);border-radius:9px}
+#lock{left:64px;top:1000px}#lock .b{font-size:148px;color:#fff}#lock p{font-size:50px;font-weight:700;color:var(--am);margin-top:14px}
+#cem{left:64px;top:1055px}#cem .b{font-size:250px;color:var(--am);font-variant-numeric:tabular-nums}
+#url{left:50px;right:50px;top:1405px;background:var(--am);color:var(--g);border-radius:40px;padding:34px 20px 40px;text-align:center}
+#url p{font-size:38px;font-weight:700}#url .b{font-size:98px;margin-top:6px}
+#arr{left:0;right:0;top:1268px;display:flex;justify-content:center;gap:250px;color:var(--am)}#arr svg{width:110px;height:110px;stroke-width:9}
+.card{inset:0;overflow:hidden}.ribs{inset:0;width:100%;height:100%}
+#tr{inset:0}
+.pill{border-radius:30px;font-weight:800}
+#hearts svg{position:absolute;width:90px;height:90px}
+</style>
+<div id="s">
+ <div id="scrim"></div>
+ <div id="wm"><img src="assets/logo.png"></div>
+ <div id="hearts"></div>
+ <div id="cap"></div>
+ <div id="hook" class="b">Quem manda<br>aqui?</div>
+ <div id="ask"><div class="t"><i>?</i>Pergunta das redes sociais</div><div class="q"></div></div>
+ <div id="chips"><div class="b" style="background:var(--am)">Moderno</div><div class="b" style="background:var(--az)">Digital</div><div class="b" style="background:var(--li)">Direto</div></div>
+ <div id="dem"><div class="b">Demora<i></i></div></div>
+ <div id="lock"><div class="b">Ouvidoria<br>Digital</div><p>Prefeitura de Patu</p></div>
+ <div id="cem"><div class="b"></div></div>
+ <div id="badges"></div>
+ <div id="arr"></div>
+ <div id="url"><p>Acesse agora</p><div class="b">patu.eouve.com.br</div></div>
+ <div id="cards" class="card"></div>
+ <div id="tr"></div>
+</div>
+<script src="timeline.js"></script><script src="anim.js"></script>
